@@ -14,16 +14,20 @@ export const useTargetDialog = (
   const marker = ref<MarkerPosition>();
   const targetRef = ref<HTMLElement>();
 
-  watch(open, (v) => {
-    if (v) {
-      const pos = getCurrentPosition();
-      if (pos) {
-        marker.value = pos;
+  watch(
+    open,
+    (v) => {
+      if (v) {
+        const pos = getCurrentPosition();
+        if (pos) {
+          marker.value = pos;
+        }
+      } else {
+        marker.value = undefined;
       }
-    } else {
-      marker.value = undefined;
-    }
-  });
+    },
+    { immediate: true }
+  );
 
   const handleTargetClick = (e: MouseEvent) => {
     const el = targetRef.value;
