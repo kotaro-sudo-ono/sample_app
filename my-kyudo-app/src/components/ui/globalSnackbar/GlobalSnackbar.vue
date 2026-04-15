@@ -2,8 +2,8 @@
 import { notificationStore } from '@/store/notification';
 import { storeToRefs } from 'pinia';
 
-const store = notificationStore();
-const { visible, message, type } = storeToRefs(store);
+const useNotificationStore = notificationStore();
+const { visible, message, type } = storeToRefs(useNotificationStore);
 </script>
 
 <template>
@@ -16,7 +16,7 @@ const { visible, message, type } = storeToRefs(store);
   >
     {{ message }}
     <template #actions>
-      <v-btn variant="text" @click="store.hide()">閉じる</v-btn>
+      <v-btn variant="text" @click="useNotificationStore.hide()">閉じる</v-btn>
     </template>
   </v-snackbar>
 </template>
