@@ -1,6 +1,8 @@
 import { ref, onMounted } from 'vue';
 import { fetchMonthlySummaryByUser, type MonthlySummary } from '@/API/record/recordApi';
 import { authStore } from '@/store/auth';
+import { notificationStore } from '@/store/notification';
+import { apiCallWithErrorHandling } from '@/shared/utils/apiCall';
 
 type View = 'summary' | 'calendar';
 
@@ -56,13 +58,10 @@ export const useRecordHistory = () => {
       return;
     }
     loading.value = true;
-    errorMessage.value = '';
     try {
       const months = generateMonthList(selectedPeriod.value);
-      const res = await fetchMonthlySummaryByUser(userId, months);
+      const res = await apiCallWithErrorHandling(fetchMonthlySummaryByUser, [userId, months]);
       monthlySummaries.value = res.data;
-    } catch {
-      errorMessage.value = 'サマリーの取得に失敗しました';
     } finally {
       loading.value = false;
     }
