@@ -63,6 +63,16 @@ export const fetchRecordsByUser = (userId: string) => {
   return api.get<RecordItem[]>(`/record/user/${userId}`);
 };
 
+export const fetchRecordsByUserAndMonths = (userId: string, months: string[]) => {
+  const params = new URLSearchParams();
+  months.forEach((m) => params.append('months', m));
+  return api.get<RecordItem[]>(`/record/user/${userId}?${params.toString()}`);
+};
+
+export const fetchRecordById = (recordId: string) => {
+  return api.get<RecordItem>(`/record/${recordId}`);
+};
+
 export const fetchMonthlySummaryByUser = (userId: string, months: string[]) => {
   const params = new URLSearchParams();
   months.forEach((m) => params.append('months', m));
