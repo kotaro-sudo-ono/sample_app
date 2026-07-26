@@ -1,6 +1,7 @@
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { practiceStore, type PracticeSession } from '@/store/practice';
+import { fetchRecordsByUserAndMonths } from '@/API/record/recordApi';
+import { mapRecordItemsToSessions, type PracticeSession } from '@/store/practice';
 import { authStore } from '@/store/auth';
 import type { CalendarTimestamp } from 'vuetify/lib/labs/VCalendar/types.mjs';
 
@@ -11,7 +12,6 @@ const extractJSTDate = (isoString: string): string => {
 };
 
 export const useRecordCalender = (initialMonth?: string) => {
-  const store = practiceStore();
   const router = useRouter();
 
   const type = 'month' as const;
@@ -22,11 +22,13 @@ export const useRecordCalender = (initialMonth?: string) => {
   const calendarViewDate = ref<string>(initialDate);
   const selectedDate = ref<string | undefined>(undefined);
 
+  const monthSessions = ref<PracticeSession[]>([]);
+
   const showDialog = computed(() => selectedDate.value !== undefined);
 
   const calendarEvents = computed(() => {
     const dateMap = new Map<string, { hits: number; arrows: number }>();
-    store.sessions.forEach((session) => {
+    monthSessions.value.forEach((session) => {
       const date = extractJSTDate(session.date);
       const existing = dateMap.get(date) ?? { hits: 0, arrows: 0 };
       dateMap.set(date, {
@@ -49,7 +51,7 @@ export const useRecordCalender = (initialMonth?: string) => {
     if (!selectedDate.value) {
       return [];
     }
-    return store.getSessionsByDate(selectedDate.value);
+    return monthSessions.value.filter((session) => extractJSTDate(session.date) === selectedDate.value);
   });
 
   const currentPeriod = computed(() => {
@@ -102,11 +104,25 @@ export const useRecordCalender = (initialMonth?: string) => {
     }
   };
 
-  onMounted(async () => {
+  const fetchMonthSessions = async () => {
     const userId = getUserId();
-    if (userId) {
-      await store.fetchFromBackend(userId);
+    if (!userId) {
+      return;
     }
+    try {
+      const res = await fetchRecordsByUserAndMonths(userId, [currentPeriod.value]);
+      monthSessions.value = mapRecordItemsToSessions(res.data);
+    } catch {
+      monthSessions.value = [];
+    }
+  };
+
+  watch(currentPeriod, () => {
+    fetchMonthSessions();
+  });
+
+  onMounted(() => {
+    fetchMonthSessions();
   });
 
   return {
