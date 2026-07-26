@@ -14,6 +14,7 @@ const activeTab = ref('edit');
 
 const {
   editingSession,
+  isSessionLoading,
   handleAddSession,
   handleUpdateSession,
   selectedStandIndices,
@@ -29,8 +30,13 @@ const {
 
 <template>
   <div class="score-page">
+    <!-- 読み込み中 -->
+    <div v-if="isSessionLoading" class="text-center pa-8">
+      <v-progress-circular indeterminate color="primary" />
+    </div>
+
     <!-- 編集モード: タブ（編集 | 診断） -->
-    <template v-if="editingSession">
+    <template v-else-if="editingSession">
       <v-btn variant="text" color="primary" class="back-btn" @click="router.back()">
         <v-icon start>mdi-chevron-left</v-icon>
         戻る

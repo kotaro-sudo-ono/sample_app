@@ -1,21 +1,34 @@
-import { ref, computed } from 'vue';
-import { practiceStore, type PracticeSession, type Stand } from '@/store/practice';
+import { ref, onMounted } from 'vue';
+import { practiceStore, mapRecordItemToSession, type PracticeSession, type Stand } from '@/store/practice';
 import { notificationStore } from '@/store/notification';
 import { fetchAiCoachAdvice } from '@/API/ai/aiSummaryApi';
+import { fetchRecordById } from '@/API/record/recordApi';
 
 export const useRecordHits = (sessionId?: string) => {
   const store = practiceStore();
 
-  const editingSession = computed<PracticeSession | undefined>(() => {
-    const session = store.getSessions.find((s) => s.id === sessionId);
-    if (!session) {
-      return undefined;
+  const editingSession = ref<PracticeSession | undefined>(undefined);
+  const isSessionLoading = ref(!!sessionId);
+
+  const loadEditingSession = async () => {
+    if (!sessionId) {
+      isSessionLoading.value = false;
+      return;
     }
-    const stands = session.stands.filter((stand) =>
-      stand.arrows.some((arrow) => arrow.hit || arrow.position !== undefined)
-    );
-    return { ...session, stands };
-  });
+    isSessionLoading.value = true;
+    try {
+      const res = await fetchRecordById(sessionId);
+      const session = mapRecordItemToSession(res.data);
+      const stands = session.stands.filter((stand) =>
+        stand.arrows.some((arrow) => arrow.hit || arrow.position !== undefined)
+      );
+      editingSession.value = { ...session, stands };
+    } catch {
+      notificationStore().show('記録の取得に失敗しました。');
+    } finally {
+      isSessionLoading.value = false;
+    }
+  };
 
   const handleAddSession = (session: {
     date: string;
@@ -107,8 +120,13 @@ export const useRecordHits = (sessionId?: string) => {
     isAiCoachDialogOpen.value = true;
   };
 
+  onMounted(() => {
+    loadEditingSession();
+  });
+
   return {
     editingSession,
+    isSessionLoading,
     handleAddSession,
     handleUpdateSession,
     selectedStandIndices,
