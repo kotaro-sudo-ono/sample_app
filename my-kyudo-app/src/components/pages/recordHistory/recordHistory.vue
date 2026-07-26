@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRecordHistory } from './composable';
 import RecordCalender from '@/components/pages/recordCalender/recordCalender.vue';
+import HitPositionHeatmap from './components/hitPositionHeatmap/hitPositionHeatmap.vue';
 
 const {
   view,
@@ -10,6 +11,8 @@ const {
   errorMessage,
   periodOptions,
   selectedPeriod,
+  hitPointsForSelectedMonth,
+  selectedMonthStats,
   fetchSummary,
   formatMonth,
   formatHitRate,
@@ -26,6 +29,13 @@ const {
         <v-btn variant="text" prepend-icon="mdi-chevron-left" @click="backToSummary">
           サマリーに戻る
         </v-btn>
+      </div>
+      <div class="pa-4">
+        <HitPositionHeatmap
+          :points="hitPointsForSelectedMonth"
+          :center-value="selectedMonthStats?.hitCount ?? 0"
+          :center-rate="selectedMonthStats?.hitRate"
+        />
       </div>
       <RecordCalender :initial-month="selectedMonth" />
     </template>

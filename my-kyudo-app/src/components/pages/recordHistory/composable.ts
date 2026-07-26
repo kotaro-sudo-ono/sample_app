@@ -1,5 +1,10 @@
-import { ref, onMounted } from 'vue';
-import { fetchMonthlySummaryByUser, type MonthlySummary } from '@/API/record/recordApi';
+import { ref, computed, onMounted } from 'vue';
+import {
+  fetchMonthlySummaryByUser,
+  fetchRecordsByUserAndMonths,
+  type MonthlySummary,
+  type RecordItem,
+} from '@/API/record/recordApi';
 import { authStore } from '@/store/auth';
 import { notificationStore } from '@/store/notification';
 import { apiCallWithErrorHandling } from '@/shared/utils/apiCall';
@@ -15,6 +20,7 @@ export const useRecordHistory = () => {
   const view = ref<View>('summary');
   const selectedMonth = ref<string>('');
   const monthlySummaries = ref<MonthlySummary[]>([]);
+  const selectedMonthRecords = ref<RecordItem[]>([]);
   const loading = ref(false);
   const errorMessage = ref('');
 
@@ -76,9 +82,30 @@ export const useRecordHistory = () => {
     return `${Math.round(hitRate * 100)}%`;
   };
 
-  const onMonthClick = (month: string) => {
+  const hitPointsForSelectedMonth = computed(() => {
+    return selectedMonthRecords.value
+      .flatMap((record) => record.arrows)
+      .filter((arrow) => arrow.hit && arrow.positionX != null && arrow.positionY != null)
+      .map((arrow) => ({ x: arrow.positionX!, y: arrow.positionY! }));
+  });
+
+  const selectedMonthStats = computed(() => {
+    return monthlySummaries.value.find((summary) => summary.month === selectedMonth.value) ?? null;
+  });
+
+  const onMonthClick = async (month: string) => {
     selectedMonth.value = month;
     view.value = 'calendar';
+    const userId = getUserId();
+    if (!userId) {
+      return;
+    }
+    try {
+      const res = await apiCallWithErrorHandling(fetchRecordsByUserAndMonths, [userId, [month]]);
+      selectedMonthRecords.value = res.data;
+    } catch {
+      selectedMonthRecords.value = [];
+    }
   };
 
   const backToSummary = () => {
@@ -98,6 +125,8 @@ export const useRecordHistory = () => {
     errorMessage,
     periodOptions,
     selectedPeriod,
+    hitPointsForSelectedMonth,
+    selectedMonthStats,
     fetchSummary,
     formatMonth,
     formatHitRate,
