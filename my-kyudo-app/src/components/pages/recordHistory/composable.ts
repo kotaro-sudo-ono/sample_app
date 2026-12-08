@@ -109,18 +109,24 @@ export const useRecordHistory = () => {
     return monthlySummaries.value.find((summary) => summary.month === selectedMonth.value) ?? null;
   });
 
+  let latestRecordsRequestId = 0;
+
   const onMonthClick = async (month: string) => {
     selectedMonth.value = month;
+    selectedMonthRecords.value = [];
     view.value = 'calendar';
+    const requestId = ++latestRecordsRequestId;
     const userId = getUserId();
     if (!userId) {
       return;
     }
     try {
       const res = await apiCallWithErrorHandling(fetchRecordsByUserAndMonths, [userId, [month]]);
-      selectedMonthRecords.value = res.data;
+      if (requestId === latestRecordsRequestId) {
+        selectedMonthRecords.value = res.data;
+      }
     } catch {
-      selectedMonthRecords.value = [];
+      // エラー通知は apiCallWithErrorHandling で表示済み
     }
   };
 
