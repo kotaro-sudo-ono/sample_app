@@ -17,6 +17,7 @@ const {
   formatMonth,
   formatHitRate,
   onMonthClick,
+  showMonth,
   backToSummary,
   animatedHitRates,
 } = useRecordHistory();
@@ -32,12 +33,12 @@ const {
       <div class="pa-4 heatmap-wrapper">
         <HitPositionHeatmap
           :points="hitPointsForSelectedMonth"
-          :center-value="selectedMonthStats?.hitCount ?? 0"
-          :center-rate="selectedMonthStats?.hitRate"
-          :center-total="selectedMonthStats?.totalShots"
+          :center-value="selectedMonthStats.hitCount"
+          :center-rate="selectedMonthStats.hitRate"
+          :center-total="selectedMonthStats.totalShots"
         />
       </div>
-      <RecordCalender :initial-month="selectedMonth" />
+      <RecordCalender :initial-month="selectedMonth" @change-month="showMonth" />
     </template>
 
     <!-- サマリービュー -->

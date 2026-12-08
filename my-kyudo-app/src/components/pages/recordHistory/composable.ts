@@ -106,15 +106,17 @@ export const useRecordHistory = () => {
   });
 
   const selectedMonthStats = computed(() => {
-    return monthlySummaries.value.find((summary) => summary.month === selectedMonth.value) ?? null;
+    // カレンダーでサマリーの期間外の月にも移動できるため、取得した記録から集計する
+    const hitCount = selectedMonthRecords.value.reduce((sum, record) => sum + record.hitCount, 0);
+    const totalShots = selectedMonthRecords.value.reduce((sum, record) => sum + record.totalShots, 0);
+    return { hitCount, totalShots, hitRate: totalShots > 0 ? hitCount / totalShots : 0 };
   });
 
   let latestRecordsRequestId = 0;
 
-  const onMonthClick = async (month: string) => {
+  const showMonth = async (month: string) => {
     selectedMonth.value = month;
     selectedMonthRecords.value = [];
-    view.value = 'calendar';
     const requestId = ++latestRecordsRequestId;
     const userId = getUserId();
     if (!userId) {
@@ -128,6 +130,11 @@ export const useRecordHistory = () => {
     } catch {
       // エラー通知は apiCallWithErrorHandling で表示済み
     }
+  };
+
+  const onMonthClick = (month: string) => {
+    view.value = 'calendar';
+    showMonth(month);
   };
 
   const backToSummary = () => {
@@ -176,6 +183,7 @@ export const useRecordHistory = () => {
     formatMonth,
     formatHitRate,
     onMonthClick,
+    showMonth,
     backToSummary,
     animatedHitRates,
   };

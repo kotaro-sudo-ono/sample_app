@@ -6,6 +6,10 @@ import { useRecordCalender } from './composable';
 
 const props = defineProps<{ initialMonth?: string }>();
 
+const emit = defineEmits<{
+  (e: 'change-month', month: string): void;
+}>();
+
 const {
   type,
   mode,
@@ -20,7 +24,7 @@ const {
   clearSelectDate,
   formatAccuracy,
   navigateToEdit,
-} = useRecordCalender(props.initialMonth);
+} = useRecordCalender(props.initialMonth, (month) => emit('change-month', month));
 </script>
 
 <template>

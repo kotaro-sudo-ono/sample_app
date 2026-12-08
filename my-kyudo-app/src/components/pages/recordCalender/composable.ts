@@ -11,7 +11,7 @@ const extractJSTDate = (isoString: string): string => {
   return jstDate.toISOString().substring(0, 10);
 };
 
-export const useRecordCalender = (initialMonth?: string) => {
+export const useRecordCalender = (initialMonth?: string, onMonthChange?: (month: string) => void) => {
   const router = useRouter();
 
   const type = 'month' as const;
@@ -121,8 +121,9 @@ export const useRecordCalender = (initialMonth?: string) => {
     }
   };
 
-  watch(currentPeriod, () => {
+  watch(currentPeriod, (month) => {
     fetchMonthSessions();
+    onMonthChange?.(month);
   });
 
   onMounted(() => {
