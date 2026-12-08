@@ -18,6 +18,7 @@ const {
   formatHitRate,
   onMonthClick,
   backToSummary,
+  animatedHitRates,
 } = useRecordHistory();
 </script>
 
@@ -80,7 +81,7 @@ const {
               <v-icon size="20" color="grey">mdi-chevron-right</v-icon>
             </div>
             <v-progress-linear
-              :model-value="item.hitRate * 100"
+              :model-value="animatedHitRates[item.month] ?? 0"
               color="green"
               bg-color="grey-lighten-3"
               rounded

@@ -1,4 +1,4 @@
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import {
   fetchMonthlySummaryByUser,
   fetchRecordsByUserAndMonths,
@@ -8,6 +8,7 @@ import {
 import { authStore } from '@/store/auth';
 import { notificationStore } from '@/store/notification';
 import { apiCallWithErrorHandling } from '@/shared/utils/apiCall';
+import { gsap } from 'gsap';
 
 type View = 'summary' | 'calendar';
 
@@ -16,6 +17,8 @@ type PeriodOption = {
   value: number;
 };
 
+const HIT_RATE_BAR_ANIMATION_DURATION = 0.3;
+
 export const useRecordHistory = () => {
   const view = ref<View>('summary');
   const selectedMonth = ref<string>('');
@@ -23,6 +26,19 @@ export const useRecordHistory = () => {
   const selectedMonthRecords = ref<RecordItem[]>([]);
   const loading = ref(false);
   const errorMessage = ref('');
+
+  const animatedHitRates = ref<Record<string, number>>({});
+  const hitRateTweenTargets = new Map<string, { value: number }>();
+
+  const getHitRateTweenTarget = (month: string): { value: number } => {
+    const existingTweenTarget = hitRateTweenTargets.get(month);
+    if (existingTweenTarget) {
+      return existingTweenTarget;
+    }
+    const createdTweenTarget = { value: 0 };
+    hitRateTweenTargets.set(month, createdTweenTarget);
+    return createdTweenTarget;
+  };
 
   const periodOptions: PeriodOption[] = [
     { label: '直近3ヶ月', value: 3 },
@@ -113,8 +129,31 @@ export const useRecordHistory = () => {
     selectedMonth.value = '';
   };
 
+  watch(monthlySummaries, (summaries) => {
+    summaries.forEach((summary) => {
+      const tweenTarget = getHitRateTweenTarget(summary.month);
+      gsap.to(tweenTarget, {
+        value: summary.hitRate * 100,
+        duration: HIT_RATE_BAR_ANIMATION_DURATION,
+        ease: 'power2.out',
+        onUpdate: () => {
+          animatedHitRates.value = {
+            ...animatedHitRates.value,
+            [summary.month]: tweenTarget.value,
+          };
+        },
+      });
+    });
+  });
+
   onMounted(() => {
     fetchSummary();
+  });
+
+  onBeforeUnmount(() => {
+    hitRateTweenTargets.forEach((tweenTarget) => {
+      gsap.killTweensOf(tweenTarget);
+    });
   });
 
   return {
@@ -132,5 +171,6 @@ export const useRecordHistory = () => {
     formatHitRate,
     onMonthClick,
     backToSummary,
+    animatedHitRates,
   };
 };
