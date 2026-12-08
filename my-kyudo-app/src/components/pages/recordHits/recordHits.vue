@@ -15,6 +15,7 @@ const activeTab = ref('edit');
 const {
   editingSession,
   isSessionLoading,
+  loadEditingSession,
   handleAddSession,
   handleUpdateSession,
   selectedStandIndices,
@@ -96,6 +97,13 @@ const {
         </v-tabs-window-item>
       </v-tabs-window>
     </template>
+
+    <!-- 編集する記録の取得に失敗 -->
+    <div v-else-if="props.sessionId" class="text-center pa-8">
+      <p class="mb-4">記録を取得できませんでした</p>
+      <v-btn color="primary" class="mr-2" @click="loadEditingSession">再試行</v-btn>
+      <v-btn variant="text" color="primary" @click="router.back()">戻る</v-btn>
+    </div>
 
     <!-- 新規入力モード -->
     <template v-else>

@@ -137,6 +137,7 @@ export const useRecordHits = (sessionId?: string) => {
   return {
     editingSession,
     isSessionLoading,
+    loadEditingSession,
     handleAddSession,
     handleUpdateSession,
     selectedStandIndices,
