@@ -39,14 +39,14 @@ export const useRecordHits = (sessionId?: string) => {
     store.addSession(session);
   };
 
-  const handleUpdateSession = (data: {
+  const handleUpdateSession = async (data: {
     id: string;
     date: string;
     stands: Stand[];
     notes: string;
     sessionTypeId: number;
   }) => {
-    store.updateSession({
+    const updatedSession: PracticeSession = {
       id: data.id,
       date: data.date,
       stands: data.stands,
@@ -57,7 +57,11 @@ export const useRecordHits = (sessionId?: string) => {
         (sum, stand) => sum + stand.arrows.filter((arrow) => arrow.hit).length,
         0
       ),
-    });
+    };
+    const isUpdated = await store.updateSession(updatedSession);
+    if (!isUpdated) {
+      return;
+    }
     notificationStore().show('記録を更新しました', 'success');
   };
 
