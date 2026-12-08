@@ -13,6 +13,7 @@ export const apiCallWithErrorHandling = async <TArgs extends unknown[], TResult>
   options?: {
     successMessage?: string;
     errorMessages?: Record<number, string>;
+    shouldNotifyError?: () => boolean;
   },
 ): Promise<TResult> => {
   try {
@@ -22,6 +23,9 @@ export const apiCallWithErrorHandling = async <TArgs extends unknown[], TResult>
     }
     return result;
   } catch (error) {
+    if (options?.shouldNotifyError && !options.shouldNotifyError()) {
+      throw error;
+    }
     if (axios.isAxiosError(error)) {
       const status = error.response?.status;
       const merged = { ...DEFAULT_ERROR_MESSAGES, ...options?.errorMessages };

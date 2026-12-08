@@ -123,12 +123,15 @@ export const useRecordHistory = () => {
       return;
     }
     try {
-      const res = await apiCallWithErrorHandling(fetchRecordsByUserAndMonths, [userId, [month]]);
+      const res = await apiCallWithErrorHandling(fetchRecordsByUserAndMonths, [userId, [month]], {
+        // 別の月に切り替えたあとは、前の月の取得エラーを通知しない
+        shouldNotifyError: () => requestId === latestRecordsRequestId,
+      });
       if (requestId === latestRecordsRequestId) {
         selectedMonthRecords.value = res.data;
       }
     } catch {
-      // エラー通知は apiCallWithErrorHandling で表示済み
+      // 必要なエラー通知は apiCallWithErrorHandling で表示済み
     }
   };
 
