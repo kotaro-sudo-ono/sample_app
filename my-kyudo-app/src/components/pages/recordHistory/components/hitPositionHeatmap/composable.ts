@@ -34,6 +34,8 @@ export const SVG_SIZE = 400;
 export const SVG_CENTER = 200;
 export const SVG_RADIUS = 125;
 const TEXT_OFFSET_RATIO = 1.3;
+// 座標は的(直径260px)ではなく、的を囲む入力領域(300px)を基準に保存されている
+const INPUT_AREA_RATIO = 300 / 260;
 
 const HEAT_COLOR = { r: 245, g: 124, b: 0 };
 const NEUTRAL_COLOR = { r: 58, g: 58, b: 58 };
@@ -59,6 +61,10 @@ const classifyDirection = (point: HitPoint): Direction => {
   } else {
     return dx >= 0 ? 'bottomRight' : 'bottomLeft';
   }
+};
+
+const toSvgPosition = (coordinate: number): number => {
+  return SVG_CENTER + (coordinate - 0.5) * SVG_RADIUS * 2 * INPUT_AREA_RATIO;
 };
 
 const isTopDirection = (direction: Direction): boolean => {
@@ -242,6 +248,7 @@ export const useHitPositionHeatmap = (props: HeatmapProps) => {
     SVG_SIZE,
     SVG_CENTER,
     SVG_RADIUS,
+    toSvgPosition,
     totalHits,
     directionCounts,
     directionStats,

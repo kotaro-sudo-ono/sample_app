@@ -12,6 +12,7 @@ const {
   SVG_SIZE,
   SVG_CENTER,
   SVG_RADIUS,
+  toSvgPosition,
   totalHits,
   directionLines,
   dominantDirection,
@@ -52,8 +53,8 @@ const {
         <circle
           v-for="(point, index) in points"
           :key="index"
-          :cx="SVG_CENTER - SVG_RADIUS + point.x * SVG_RADIUS * 2"
-          :cy="SVG_CENTER - SVG_RADIUS + point.y * SVG_RADIUS * 2"
+          :cx="toSvgPosition(point.x)"
+          :cy="toSvgPosition(point.y)"
           r="16"
           fill="url(#heat-dot)"
         />
