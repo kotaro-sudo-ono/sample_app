@@ -8,6 +8,7 @@ const open = defineModel<boolean>({ default: false });
 
 const {
   isLoading,
+  isSessionsLoading,
   adviceText,
   errorMessage,
   selectedSessionIds,
@@ -26,8 +27,14 @@ const {
     @cancel="open = false"
   >
     <template #content>
+      <!-- ローディング -->
+      <div v-if="isSessionsLoading || isLoading" class="loading-container">
+        <v-progress-circular indeterminate color="primary" size="48" />
+        <p class="loading-text">{{ isLoading ? '分析中...' : '読み込み中...' }}</p>
+      </div>
+
       <!-- セッション選択画面 -->
-      <div v-if="!isLoading && !adviceText && !errorMessage">
+      <div v-else-if="!adviceText && !errorMessage">
         <div v-if="allSessions.length === 0" class="empty-message">
           <p>練習データがありません</p>
         </div>
@@ -59,12 +66,6 @@ const {
         </div>
       </div>
 
-      <!-- ローディング -->
-      <div v-else-if="isLoading" class="loading-container">
-        <v-progress-circular indeterminate color="primary" size="48" />
-        <p class="loading-text">分析中...</p>
-      </div>
-
       <!-- エラー -->
       <div v-else-if="errorMessage">
         <v-alert type="error" :text="errorMessage" />
@@ -85,7 +86,7 @@ const {
           @click-button="handleReAnalyze"
         />
         <Button
-          v-if="!isLoading && !adviceText && !errorMessage"
+          v-if="!isSessionsLoading && !isLoading && !adviceText && !errorMessage"
           text="分析する"
           :disable="selectedSessionIds.length === 0"
           @click-button="handleAnalyze"

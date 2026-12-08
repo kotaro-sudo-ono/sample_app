@@ -7,7 +7,13 @@ const generateUUID = (): string => {
     return value.toString(16);
   });
 };
-import { saveRecord, updateRecord, fetchRecordsByUser, type SaveArrow, type ArrowRecord } from '@/API/record/recordApi';
+import {
+  saveRecord,
+  updateRecord,
+  fetchRecordsByUser,
+  type SaveArrow,
+  type RecordItem,
+} from '@/API/record/recordApi';
 import { authStore } from '@/store/auth';
 import { notificationStore } from '@/store/notification';
 
@@ -35,6 +41,52 @@ const extractJSTDate = (isoString: string): string => {
   const jstDate = new Date(date.getTime() + 9 * 60 * 60 * 1000);
   return jstDate.toISOString().substring(0, 10);
 };
+
+export const mapRecordItemToSession = (record: RecordItem): PracticeSession => {
+  const stands: Stand[] = (() => {
+    if (!record.arrows || record.arrows.length === 0) {
+      return [];
+    }
+    const standMap = new Map<number, Arrow[]>();
+    const sortedArrows = [...record.arrows].sort((a, b) => {
+      const snA = a.standNumber ?? 1;
+      const snB = b.standNumber ?? 1;
+      if (snA !== snB) {
+        return snA - snB;
+      }
+      return a.arrowNumber - b.arrowNumber;
+    });
+    for (const arrow of sortedArrows) {
+      const sn = arrow.standNumber ?? 1;
+      if (!standMap.has(sn)) {
+        standMap.set(sn, []);
+      }
+      standMap.get(sn)!.push({
+        hit: arrow.hit,
+        position:
+          arrow.positionX != null && arrow.positionY != null
+            ? { x: arrow.positionX, y: arrow.positionY }
+            : undefined,
+      });
+    }
+    return Array.from(standMap.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([, arrows]) => ({ arrows }));
+  })();
+
+  return {
+    id: record.recordId,
+    date: record.practiceDate ?? new Date().toISOString(),
+    stands,
+    notes: '',
+    sessionTypeId: record.practiceTypeId ?? 0,
+    totalArrows: record.totalShots,
+    totalHits: record.hitCount,
+  };
+};
+
+export const mapRecordItemsToSessions = (records: RecordItem[]): PracticeSession[] =>
+  records.filter((record) => record.recordId).map((record) => mapRecordItemToSession(record));
 
 export const practiceStore = defineStore('practice', {
   state: () => ({
@@ -74,18 +126,8 @@ export const practiceStore = defineStore('practice', {
     deleteSession(id: string) {
       this.sessions = this.sessions.filter((s) => s.id !== id);
     },
-    updateSession(updated: PracticeSession) {
-      const totalArrows = updated.stands.reduce((sum, stand) => sum + stand.arrows.length, 0);
-      const totalHits = updated.stands.reduce((sum, stand) => sum + stand.arrows.filter((arrow) => arrow.hit).length, 0);
-      const index = this.sessions.findIndex((session) => session.id === updated.id);
-      if (index === -1) {
-        return;
-      }
-      const previous = this.sessions[index];
-      this.sessions[index] = { ...updated, totalArrows, totalHits };
-      this.syncUpdateToBackend({ ...updated, totalArrows, totalHits }, previous);
-    },
-    async syncUpdateToBackend(session: PracticeSession, previous: PracticeSession) {
+    // 編集画面は記録を単体で取得するため、sessions に存在しない記録も更新できるようにする
+    async updateSession(session: PracticeSession): Promise<boolean> {
       const arrows: SaveArrow[] = session.stands.flatMap((stand, standIndex) =>
         stand.arrows.map((arrow, arrowIndex) => ({
           arrowNumber: arrowIndex + 1,
@@ -103,21 +145,15 @@ export const practiceStore = defineStore('practice', {
           practiceTypeId: session.sessionTypeId,
           arrows,
         });
-        const auth = authStore();
-        const token = auth.token;
-        if (token) {
-          const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-          const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-          const userId = JSON.parse(atob(padded)).sub;
-          await this.fetchFromBackend(userId);
-        }
       } catch {
-        const index = this.sessions.findIndex((existingSession) => existingSession.id === previous.id);
-        if (index !== -1) {
-          this.sessions[index] = previous;
-        }
         notificationStore().show('記録の更新に失敗しました。もう一度お試しください。');
+        return false;
       }
+      const index = this.sessions.findIndex((existingSession) => existingSession.id === session.id);
+      if (index !== -1) {
+        this.sessions[index] = session;
+      }
+      return true;
     },
     async syncToBackend(session: PracticeSession) {
       const auth = authStore();
@@ -168,53 +204,8 @@ export const practiceStore = defineStore('practice', {
     async fetchFromBackend(userId: string) {
       try {
         const res = await fetchRecordsByUser(userId);
-        const data = res.data;
-
-        if (Array.isArray(data)) {
-          this.sessions = data
-            .filter((record) => record.recordId)
-            .map((record) => {
-              const stands: Stand[] = (() => {
-                if (!record.arrows || record.arrows.length === 0) {
-                  return [];
-                }
-                const standMap = new Map<number, Arrow[]>();
-                const sortedArrows = [...record.arrows].sort((a, b) => {
-                  const snA = a.standNumber ?? 1;
-                  const snB = b.standNumber ?? 1;
-                  if (snA !== snB) {
-                    return snA - snB;
-                  }
-                  return a.arrowNumber - b.arrowNumber;
-                });
-                for (const arrow of sortedArrows) {
-                  const sn = arrow.standNumber ?? 1;
-                  if (!standMap.has(sn)) {
-                    standMap.set(sn, []);
-                  }
-                  standMap.get(sn)!.push({
-                    hit: arrow.hit,
-                    position:
-                      arrow.positionX != null && arrow.positionY != null
-                        ? { x: arrow.positionX, y: arrow.positionY }
-                        : undefined,
-                  });
-                }
-                return Array.from(standMap.entries())
-                  .sort((a, b) => a[0] - b[0])
-                  .map(([, arrows]) => ({ arrows }));
-              })();
-
-              return {
-                id: record.recordId,
-                date: record.practiceDate ?? new Date().toISOString(),
-                stands,
-                notes: '',
-                sessionTypeId: record.practiceTypeId ?? 0,
-                totalArrows: record.totalShots,
-                totalHits: record.hitCount,
-              };
-            });
+        if (Array.isArray(res.data)) {
+          this.sessions = mapRecordItemsToSessions(res.data);
         }
       } catch {
         console.warn('バックエンドからのデータ取得に失敗しました。');

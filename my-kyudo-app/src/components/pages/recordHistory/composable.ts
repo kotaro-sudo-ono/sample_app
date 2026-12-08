@@ -1,8 +1,14 @@
-import { ref, onMounted } from 'vue';
-import { fetchMonthlySummaryByUser, type MonthlySummary } from '@/API/record/recordApi';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import {
+  fetchMonthlySummaryByUser,
+  fetchRecordsByUserAndMonths,
+  type MonthlySummary,
+  type RecordItem,
+} from '@/API/record/recordApi';
 import { authStore } from '@/store/auth';
 import { notificationStore } from '@/store/notification';
 import { apiCallWithErrorHandling } from '@/shared/utils/apiCall';
+import { gsap } from 'gsap';
 
 type View = 'summary' | 'calendar';
 
@@ -11,12 +17,28 @@ type PeriodOption = {
   value: number;
 };
 
+const HIT_RATE_BAR_ANIMATION_DURATION = 0.3;
+
 export const useRecordHistory = () => {
   const view = ref<View>('summary');
   const selectedMonth = ref<string>('');
   const monthlySummaries = ref<MonthlySummary[]>([]);
+  const selectedMonthRecords = ref<RecordItem[]>([]);
   const loading = ref(false);
   const errorMessage = ref('');
+
+  const animatedHitRates = ref<Record<string, number>>({});
+  const hitRateTweenTargets = new Map<string, { value: number }>();
+
+  const getHitRateTweenTarget = (month: string): { value: number } => {
+    const existingTweenTarget = hitRateTweenTargets.get(month);
+    if (existingTweenTarget) {
+      return existingTweenTarget;
+    }
+    const createdTweenTarget = { value: 0 };
+    hitRateTweenTargets.set(month, createdTweenTarget);
+    return createdTweenTarget;
+  };
 
   const periodOptions: PeriodOption[] = [
     { label: '直近3ヶ月', value: 3 },
@@ -76,9 +98,46 @@ export const useRecordHistory = () => {
     return `${Math.round(hitRate * 100)}%`;
   };
 
-  const onMonthClick = (month: string) => {
+  const hitPointsForSelectedMonth = computed(() => {
+    return selectedMonthRecords.value
+      .flatMap((record) => record.arrows)
+      .filter((arrow) => arrow.hit && arrow.positionX != null && arrow.positionY != null)
+      .map((arrow) => ({ x: arrow.positionX!, y: arrow.positionY!, arrowNumber: arrow.arrowNumber }));
+  });
+
+  const selectedMonthStats = computed(() => {
+    // カレンダーでサマリーの期間外の月にも移動できるため、取得した記録から集計する
+    const hitCount = selectedMonthRecords.value.reduce((sum, record) => sum + record.hitCount, 0);
+    const totalShots = selectedMonthRecords.value.reduce((sum, record) => sum + record.totalShots, 0);
+    return { hitCount, totalShots, hitRate: totalShots > 0 ? hitCount / totalShots : 0 };
+  });
+
+  let latestRecordsRequestId = 0;
+
+  const showMonth = async (month: string) => {
     selectedMonth.value = month;
+    selectedMonthRecords.value = [];
+    const requestId = ++latestRecordsRequestId;
+    const userId = getUserId();
+    if (!userId) {
+      return;
+    }
+    try {
+      const res = await apiCallWithErrorHandling(fetchRecordsByUserAndMonths, [userId, [month]], {
+        // 別の月に切り替えたあとは、前の月の取得エラーを通知しない
+        shouldNotifyError: () => requestId === latestRecordsRequestId,
+      });
+      if (requestId === latestRecordsRequestId) {
+        selectedMonthRecords.value = res.data;
+      }
+    } catch {
+      // 必要なエラー通知は apiCallWithErrorHandling で表示済み
+    }
+  };
+
+  const onMonthClick = (month: string) => {
     view.value = 'calendar';
+    showMonth(month);
   };
 
   const backToSummary = () => {
@@ -86,8 +145,31 @@ export const useRecordHistory = () => {
     selectedMonth.value = '';
   };
 
+  watch(monthlySummaries, (summaries) => {
+    summaries.forEach((summary) => {
+      const tweenTarget = getHitRateTweenTarget(summary.month);
+      gsap.to(tweenTarget, {
+        value: summary.hitRate * 100,
+        duration: HIT_RATE_BAR_ANIMATION_DURATION,
+        ease: 'power2.out',
+        onUpdate: () => {
+          animatedHitRates.value = {
+            ...animatedHitRates.value,
+            [summary.month]: tweenTarget.value,
+          };
+        },
+      });
+    });
+  });
+
   onMounted(() => {
     fetchSummary();
+  });
+
+  onBeforeUnmount(() => {
+    hitRateTweenTargets.forEach((tweenTarget) => {
+      gsap.killTweensOf(tweenTarget);
+    });
   });
 
   return {
@@ -98,10 +180,14 @@ export const useRecordHistory = () => {
     errorMessage,
     periodOptions,
     selectedPeriod,
+    hitPointsForSelectedMonth,
+    selectedMonthStats,
     fetchSummary,
     formatMonth,
     formatHitRate,
     onMonthClick,
+    showMonth,
     backToSummary,
+    animatedHitRates,
   };
 };

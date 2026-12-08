@@ -1,21 +1,38 @@
-import { ref, computed } from 'vue';
-import { practiceStore, type PracticeSession, type Stand } from '@/store/practice';
+import { ref, onMounted } from 'vue';
+import { practiceStore, mapRecordItemToSession, type PracticeSession, type Stand } from '@/store/practice';
 import { notificationStore } from '@/store/notification';
 import { fetchAiCoachAdvice } from '@/API/ai/aiSummaryApi';
+import { fetchRecordById } from '@/API/record/recordApi';
+
+// 入力のない立を除く。編集フォームの入力中の値と共有しないよう、矢も複製する
+const toEditingSession = (session: PracticeSession): PracticeSession => ({
+  ...session,
+  stands: session.stands
+    .filter((stand) => stand.arrows.some((arrow) => arrow.hit || arrow.position !== undefined))
+    .map((stand) => ({ arrows: stand.arrows.map((arrow) => ({ ...arrow })) })),
+});
 
 export const useRecordHits = (sessionId?: string) => {
   const store = practiceStore();
 
-  const editingSession = computed<PracticeSession | undefined>(() => {
-    const session = store.getSessions.find((s) => s.id === sessionId);
-    if (!session) {
-      return undefined;
+  const editingSession = ref<PracticeSession | undefined>(undefined);
+  const isSessionLoading = ref(!!sessionId);
+
+  const loadEditingSession = async () => {
+    if (!sessionId) {
+      isSessionLoading.value = false;
+      return;
     }
-    const stands = session.stands.filter((stand) =>
-      stand.arrows.some((arrow) => arrow.hit || arrow.position !== undefined)
-    );
-    return { ...session, stands };
-  });
+    isSessionLoading.value = true;
+    try {
+      const res = await fetchRecordById(sessionId);
+      editingSession.value = toEditingSession(mapRecordItemToSession(res.data));
+    } catch {
+      notificationStore().show('記録の取得に失敗しました。');
+    } finally {
+      isSessionLoading.value = false;
+    }
+  };
 
   const handleAddSession = (session: {
     date: string;
@@ -26,14 +43,14 @@ export const useRecordHits = (sessionId?: string) => {
     store.addSession(session);
   };
 
-  const handleUpdateSession = (data: {
+  const handleUpdateSession = async (data: {
     id: string;
     date: string;
     stands: Stand[];
     notes: string;
     sessionTypeId: number;
   }) => {
-    store.updateSession({
+    const updatedSession: PracticeSession = {
       id: data.id,
       date: data.date,
       stands: data.stands,
@@ -44,7 +61,13 @@ export const useRecordHits = (sessionId?: string) => {
         (sum, stand) => sum + stand.arrows.filter((arrow) => arrow.hit).length,
         0
       ),
-    });
+    };
+    const isUpdated = await store.updateSession(updatedSession);
+    if (!isUpdated) {
+      return;
+    }
+    editingSession.value = toEditingSession(updatedSession);
+    selectedStandIndices.value = [];
     notificationStore().show('記録を更新しました', 'success');
   };
 
@@ -107,8 +130,14 @@ export const useRecordHits = (sessionId?: string) => {
     isAiCoachDialogOpen.value = true;
   };
 
+  onMounted(() => {
+    loadEditingSession();
+  });
+
   return {
     editingSession,
+    isSessionLoading,
+    loadEditingSession,
     handleAddSession,
     handleUpdateSession,
     selectedStandIndices,

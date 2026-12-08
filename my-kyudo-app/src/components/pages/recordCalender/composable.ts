@@ -1,6 +1,7 @@
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { practiceStore, type PracticeSession } from '@/store/practice';
+import { fetchRecordsByUserAndMonths } from '@/API/record/recordApi';
+import { mapRecordItemsToSessions, type PracticeSession } from '@/store/practice';
 import { authStore } from '@/store/auth';
 import type { CalendarTimestamp } from 'vuetify/lib/labs/VCalendar/types.mjs';
 
@@ -10,8 +11,7 @@ const extractJSTDate = (isoString: string): string => {
   return jstDate.toISOString().substring(0, 10);
 };
 
-export const useRecordCalender = (initialMonth?: string) => {
-  const store = practiceStore();
+export const useRecordCalender = (initialMonth?: string, onMonthChange?: (month: string) => void) => {
   const router = useRouter();
 
   const type = 'month' as const;
@@ -22,11 +22,13 @@ export const useRecordCalender = (initialMonth?: string) => {
   const calendarViewDate = ref<string>(initialDate);
   const selectedDate = ref<string | undefined>(undefined);
 
+  const monthSessions = ref<PracticeSession[]>([]);
+
   const showDialog = computed(() => selectedDate.value !== undefined);
 
   const calendarEvents = computed(() => {
     const dateMap = new Map<string, { hits: number; arrows: number }>();
-    store.sessions.forEach((session) => {
+    monthSessions.value.forEach((session) => {
       const date = extractJSTDate(session.date);
       const existing = dateMap.get(date) ?? { hits: 0, arrows: 0 };
       dateMap.set(date, {
@@ -49,18 +51,15 @@ export const useRecordCalender = (initialMonth?: string) => {
     if (!selectedDate.value) {
       return [];
     }
-    return store.getSessionsByDate(selectedDate.value);
+    return monthSessions.value.filter((session) => extractJSTDate(session.date) === selectedDate.value);
   });
 
-  const currentPeriod = computed(() => {
-    const date = calendarViewDate.value ? new Date(calendarViewDate.value) : new Date();
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-  });
+  // Date に変換すると端末のタイムゾーンで月がずれるため、日付文字列(YYYY-MM-DD)から取り出す
+  const currentPeriod = computed(() => calendarViewDate.value.substring(0, 7));
 
   const movePeriod = (offset: number) => {
-    const date = new Date(calendarViewDate.value);
-    date.setMonth(date.getMonth() + offset);
-    calendarViewDate.value = date.toISOString().substring(0, 10);
+    const [year, month] = currentPeriod.value.split('-').map(Number);
+    calendarViewDate.value = new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().substring(0, 10);
   };
 
   const onDateClick = (_event: Event, timestamp: CalendarTimestamp) => {
@@ -102,11 +101,33 @@ export const useRecordCalender = (initialMonth?: string) => {
     }
   };
 
-  onMounted(async () => {
+  let latestRequestId = 0;
+
+  const fetchMonthSessions = async () => {
     const userId = getUserId();
-    if (userId) {
-      await store.fetchFromBackend(userId);
+    if (!userId) {
+      return;
     }
+    const requestId = ++latestRequestId;
+    try {
+      const res = await fetchRecordsByUserAndMonths(userId, [currentPeriod.value]);
+      if (requestId === latestRequestId) {
+        monthSessions.value = mapRecordItemsToSessions(res.data);
+      }
+    } catch {
+      if (requestId === latestRequestId) {
+        monthSessions.value = [];
+      }
+    }
+  };
+
+  watch(currentPeriod, (month) => {
+    fetchMonthSessions();
+    onMonthChange?.(month);
+  });
+
+  onMounted(() => {
+    fetchMonthSessions();
   });
 
   return {

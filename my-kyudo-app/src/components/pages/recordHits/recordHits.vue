@@ -14,6 +14,8 @@ const activeTab = ref('edit');
 
 const {
   editingSession,
+  isSessionLoading,
+  loadEditingSession,
   handleAddSession,
   handleUpdateSession,
   selectedStandIndices,
@@ -29,8 +31,13 @@ const {
 
 <template>
   <div class="score-page">
+    <!-- 読み込み中 -->
+    <div v-if="isSessionLoading" class="text-center pa-8">
+      <v-progress-circular indeterminate color="primary" />
+    </div>
+
     <!-- 編集モード: タブ（編集 | 診断） -->
-    <template v-if="editingSession">
+    <template v-else-if="editingSession">
       <v-btn variant="text" color="primary" class="back-btn" @click="router.back()">
         <v-icon start>mdi-chevron-left</v-icon>
         戻る
@@ -90,6 +97,13 @@ const {
         </v-tabs-window-item>
       </v-tabs-window>
     </template>
+
+    <!-- 編集する記録の取得に失敗 -->
+    <div v-else-if="props.sessionId" class="text-center pa-8">
+      <p class="mb-4">記録を取得できませんでした</p>
+      <v-btn color="primary" class="mr-2" @click="loadEditingSession">再試行</v-btn>
+      <v-btn variant="text" color="primary" @click="router.back()">戻る</v-btn>
+    </div>
 
     <!-- 新規入力モード -->
     <template v-else>
