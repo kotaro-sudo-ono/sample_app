@@ -54,15 +54,12 @@ export const useRecordCalender = (initialMonth?: string) => {
     return monthSessions.value.filter((session) => extractJSTDate(session.date) === selectedDate.value);
   });
 
-  const currentPeriod = computed(() => {
-    const date = calendarViewDate.value ? new Date(calendarViewDate.value) : new Date();
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-  });
+  // Date に変換すると端末のタイムゾーンで月がずれるため、日付文字列(YYYY-MM-DD)から取り出す
+  const currentPeriod = computed(() => calendarViewDate.value.substring(0, 7));
 
   const movePeriod = (offset: number) => {
-    const date = new Date(calendarViewDate.value);
-    date.setMonth(date.getMonth() + offset);
-    calendarViewDate.value = date.toISOString().substring(0, 10);
+    const [year, month] = currentPeriod.value.split('-').map(Number);
+    calendarViewDate.value = new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().substring(0, 10);
   };
 
   const onDateClick = (_event: Event, timestamp: CalendarTimestamp) => {
