@@ -5,6 +5,7 @@ const props = defineProps<{
   points: HitPoint[];
   centerValue: number;
   centerRate?: number;
+  centerTotal?: number;
 }>();
 
 const {
@@ -12,8 +13,7 @@ const {
   SVG_CENTER,
   SVG_RADIUS,
   totalHits,
-  directionCounts,
-  directionStats,
+  directionLines,
   dominantDirection,
   directionStyles,
   textPositions,
@@ -23,6 +23,12 @@ const {
 
 <template>
   <div class="hit-position-heatmap">
+    <div class="overall-summary">
+      <span class="overall-value">
+        {{ animatedCenterValue }}<span v-if="props.centerTotal != null" class="overall-total">/{{ props.centerTotal }}</span>
+      </span>
+      <span v-if="props.centerRate != null" class="overall-rate">{{ Math.round(props.centerRate * 100) }}%</span>
+    </div>
     <svg :viewBox="`0 0 ${SVG_SIZE} ${SVG_SIZE}`" class="target-svg" role="img" aria-label="月間の的中位置分析">
       <defs>
         <filter id="heat-blur" x="-50%" y="-50%" width="200%" height="200%">
@@ -81,33 +87,17 @@ const {
           text-anchor="middle"
           dominant-baseline="middle"
         >
-          <tspan :x="textPositions[direction].x" dy="-6">{{ directionStats[direction] }}%</tspan>
-          <tspan :x="textPositions[direction].x" dy="18" class="direction-count">
-            {{ directionCounts[direction] }}射
+          <tspan
+            v-for="line in directionLines[direction]"
+            :key="line.key"
+            :x="textPositions[direction].x"
+            :dy="line.dy"
+            :class="line.cssClass"
+          >
+            {{ line.text }}
           </tspan>
         </text>
       </template>
-
-      <!-- 中央 -->
-      <text
-        :x="SVG_CENTER"
-        :y="props.centerRate != null ? SVG_CENTER - 8 : SVG_CENTER"
-        text-anchor="middle"
-        dominant-baseline="middle"
-        class="center-value"
-      >
-        {{ animatedCenterValue }}
-      </text>
-      <text
-        v-if="props.centerRate != null"
-        :x="SVG_CENTER"
-        :y="SVG_CENTER + 16"
-        text-anchor="middle"
-        dominant-baseline="middle"
-        class="center-rate"
-      >
-        {{ Math.round(props.centerRate * 100) }}%
-      </text>
     </svg>
   </div>
 </template>
@@ -117,7 +107,32 @@ const {
   position: relative;
   width: 100%;
   max-width: 360px;
-  margin: 0 auto;
+}
+
+.overall-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.overall-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: #2f2f2f;
+}
+
+.overall-total {
+  font-size: 16px;
+  font-weight: 500;
+  color: #6b6b6b;
+}
+
+.overall-rate {
+  font-size: 15px;
+  font-weight: 500;
+  color: #6b6b6b;
 }
 
 .target-svg {
@@ -147,21 +162,17 @@ const {
 }
 
 .direction-count {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 500;
   fill: #6b6b6b;
   opacity: 1;
 }
 
-.center-value {
-  font-size: 40px;
-  font-weight: 700;
-  fill: #2f2f2f;
-}
-
-.center-rate {
-  font-size: 13px;
+.direction-breakdown {
+  font-size: 14px;
   font-weight: 500;
-  fill: #6b6b6b;
+  fill: #4a4a4a;
+  opacity: 1;
+  stroke-width: 4px;
 }
 </style>

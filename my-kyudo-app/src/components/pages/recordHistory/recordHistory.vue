@@ -26,15 +26,14 @@ const {
     <!-- カレンダービュー -->
     <template v-if="view === 'calendar'">
       <div class="back-bar pa-2">
-        <v-btn variant="text" prepend-icon="mdi-chevron-left" @click="backToSummary">
-          サマリーに戻る
-        </v-btn>
+        <v-btn variant="text" prepend-icon="mdi-chevron-left" @click="backToSummary"> サマリーに戻る </v-btn>
       </div>
-      <div class="pa-4">
+      <div class="pa-4 heatmap-wrapper">
         <HitPositionHeatmap
           :points="hitPointsForSelectedMonth"
           :center-value="selectedMonthStats?.hitCount ?? 0"
           :center-rate="selectedMonthStats?.hitRate"
+          :center-total="selectedMonthStats?.totalShots"
         />
       </div>
       <RecordCalender :initial-month="selectedMonth" />
@@ -76,8 +75,7 @@ const {
             <div class="d-flex justify-space-between align-center mb-1">
               <span class="month-label">{{ formatMonth(item.month) }}</span>
               <span class="hit-label">
-                {{ item.hitCount }}/{{ item.totalShots }}本
-                &nbsp;{{ formatHitRate(item.hitRate) }}
+                {{ item.hitCount }}/{{ item.totalShots }}本 &nbsp;{{ formatHitRate(item.hitRate) }}
               </span>
               <v-icon size="20" color="grey">mdi-chevron-right</v-icon>
             </div>
@@ -104,6 +102,11 @@ const {
 
 .back-bar {
   border-bottom: 1px solid #e0e0e0;
+}
+
+.heatmap-wrapper {
+  display: flex;
+  justify-content: center;
 }
 
 .summary-row {

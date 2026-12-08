@@ -86,7 +86,7 @@ export const useRecordHistory = () => {
     return selectedMonthRecords.value
       .flatMap((record) => record.arrows)
       .filter((arrow) => arrow.hit && arrow.positionX != null && arrow.positionY != null)
-      .map((arrow) => ({ x: arrow.positionX!, y: arrow.positionY! }));
+      .map((arrow) => ({ x: arrow.positionX!, y: arrow.positionY!, arrowNumber: arrow.arrowNumber }));
   });
 
   const selectedMonthStats = computed(() => {
