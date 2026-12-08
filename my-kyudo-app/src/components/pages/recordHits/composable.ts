@@ -4,6 +4,14 @@ import { notificationStore } from '@/store/notification';
 import { fetchAiCoachAdvice } from '@/API/ai/aiSummaryApi';
 import { fetchRecordById } from '@/API/record/recordApi';
 
+// 入力のない立を除く。編集フォームの入力中の値と共有しないよう、矢も複製する
+const toEditingSession = (session: PracticeSession): PracticeSession => ({
+  ...session,
+  stands: session.stands
+    .filter((stand) => stand.arrows.some((arrow) => arrow.hit || arrow.position !== undefined))
+    .map((stand) => ({ arrows: stand.arrows.map((arrow) => ({ ...arrow })) })),
+});
+
 export const useRecordHits = (sessionId?: string) => {
   const store = practiceStore();
 
@@ -18,11 +26,7 @@ export const useRecordHits = (sessionId?: string) => {
     isSessionLoading.value = true;
     try {
       const res = await fetchRecordById(sessionId);
-      const session = mapRecordItemToSession(res.data);
-      const stands = session.stands.filter((stand) =>
-        stand.arrows.some((arrow) => arrow.hit || arrow.position !== undefined)
-      );
-      editingSession.value = { ...session, stands };
+      editingSession.value = toEditingSession(mapRecordItemToSession(res.data));
     } catch {
       notificationStore().show('記録の取得に失敗しました。');
     } finally {
@@ -62,6 +66,8 @@ export const useRecordHits = (sessionId?: string) => {
     if (!isUpdated) {
       return;
     }
+    editingSession.value = toEditingSession(updatedSession);
+    selectedStandIndices.value = [];
     notificationStore().show('記録を更新しました', 'success');
   };
 
