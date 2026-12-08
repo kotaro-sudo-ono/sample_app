@@ -51,20 +51,29 @@ export const useAiCoachDialog = (open: Ref<boolean>) => {
     return result;
   };
 
+  let latestRequestId = 0;
+
   const fetchSessions = async () => {
     const userId = getUserId();
     if (!userId) {
       return;
     }
+    const requestId = ++latestRequestId;
     isSessionsLoading.value = true;
     try {
       const res = await fetchRecordsByUserAndMonths(userId, generateMonthList(RECENT_MONTHS));
-      sessions.value = mapRecordItemsToSessions(res.data);
+      if (requestId === latestRequestId) {
+        sessions.value = mapRecordItemsToSessions(res.data);
+      }
     } catch {
-      sessions.value = [];
-      notificationStore().show('練習記録の取得に失敗しました。');
+      if (requestId === latestRequestId) {
+        sessions.value = [];
+        notificationStore().show('練習記録の取得に失敗しました。');
+      }
     } finally {
-      isSessionsLoading.value = false;
+      if (requestId === latestRequestId) {
+        isSessionsLoading.value = false;
+      }
     }
   };
 
