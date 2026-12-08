@@ -101,16 +101,23 @@ export const useRecordCalender = (initialMonth?: string) => {
     }
   };
 
+  let latestRequestId = 0;
+
   const fetchMonthSessions = async () => {
     const userId = getUserId();
     if (!userId) {
       return;
     }
+    const requestId = ++latestRequestId;
     try {
       const res = await fetchRecordsByUserAndMonths(userId, [currentPeriod.value]);
-      monthSessions.value = mapRecordItemsToSessions(res.data);
+      if (requestId === latestRequestId) {
+        monthSessions.value = mapRecordItemsToSessions(res.data);
+      }
     } catch {
-      monthSessions.value = [];
+      if (requestId === latestRequestId) {
+        monthSessions.value = [];
+      }
     }
   };
 
